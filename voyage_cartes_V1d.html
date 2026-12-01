@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- voyage_cartes_V1d.html (18/11/2026, V186 a) : 3e bouton « Calendrier » (retours + visites) si l adresse porte c=<page> (lc = libellé) ;
+     sans c= (Monde pour l instant) le bouton n est pas montré.
+     voyage_cartes_V1c.html (18/11/2026, CANI « quand on passe sans vouloir de la carte mois à la carte escales le bouton en haut n est pas
+     le reflet de la bonne carte ») : à chaque chargement du cadre, le bouton allumé et le nom affiché sont relus sur la carte RÉELLEMENT affichée
+     (quelle que soit la cause du changement), choix gardé compris.
+     voyage_cartes_V1b.html (18/11/2026, CANI « le double touch passe de la carte mois à la carte escale. Pas bon ») : changer de carte
+     REMPLACE le cadre (iframe neuve) au lieu de changer son src : un src changé ajoutait une entrée à l historique de HA, le geste « retour »
+     de l iPad ramenait le cadre à la carte d avant (Escales) sous le bouton Mois. Le bouton suit la carte réellement affichée.
+     voyage_cartes_V1a.html (17/11/2026, session voyage, CANI 17/11 20h1x : « pour chaque DASH, 2 cartes : l atlas qui décrit les escales et la carte
+     avec les années ») : page d UN onglet du tableau de bord atlas-voyage ; barre du haut à 2 boutons, la carte choisie en dessous (rien ne la recouvre).
+     Adresse : voyage_cartes_V1a.html?a=<atlas.html>&b=<carte du temps.html>&lb=<Années|Mois>&k=<clé du choix gardé>
+     Le geste à 2 doigts d une carte (garde_historique de HA) est transmis à HA : window.__gardeGesteT de cette page -> parent. Rien d Internet. -->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cartes du voyage</title>
+<style>html,body{height:100%;margin:0;background:#0f172a;font:600 15px Helvetica,Arial,sans-serif}
+#barre{height:40px;display:flex;align-items:center;gap:8px;padding:0 10px;box-sizing:border-box}
+#barre button{font:600 15px Helvetica,Arial,sans-serif;padding:6px 18px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;pointer-events:auto}
+#barre button.on{background:#e2e8f0;color:#0f172a;border-color:#e2e8f0}
+#barre .t{color:#94a3b8;font-weight:400;margin-left:6px}
+iframe{display:block;width:100%;height:calc(100% - 40px);border:0;background:#fff}</style></head>
+<body><div id="barre"><button data-v="a">Escales</button><button data-v="b" id="bb">Années</button><button data-v="c" id="bc" style="display:none">Calendrier</button><span class="t" id="tt"></span></div>
+<iframe id="f" allowfullscreen></iframe>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), A = q.get('a'), B = q.get('b'), C = q.get('c'), K = 'voyage_cartes_' + (q.get('k') || 'x');
+  document.getElementById('bb').textContent = q.get('lb') || 'Années';
+  if (C) { var bc = document.getElementById('bc'); bc.textContent = q.get('lc') || 'Calendrier'; bc.style.display = ''; }   // V1d
+  var f = document.getElementById('f'), tt = document.getElementById('tt');
+  function ok(u) { return u && /^[\w.-]+\.html$/.test(u); }   // une page de /local/voyage/ seulement
+  function voir(v) {
+    var u = v === 'b' ? B : v === 'c' ? C : A;
+    if (!ok(u)) { tt.textContent = 'carte absente de l adresse (' + v + ')'; return; }
+    if (f.getAttribute('src') !== u) {                    // V1b : cadre neuf, jamais un src changé (pas d entrée d historique)
+      var n = document.createElement('iframe'); n.id = 'f'; n.setAttribute('allowfullscreen', ''); n.setAttribute('src', u);
+      n.addEventListener('load', function () { suit(n); });   // V1c
+      f.parentNode.replaceChild(n, f); f = n;
+    }
+    montre(v, u);
+  }
+  function montre(v, u) {                                  // V1c : boutons + nom + choix gardé = la carte affichée
+    document.querySelectorAll('#barre button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
+    tt.textContent = u.replace(/\.html$/, '');
+    try { localStorage.setItem(K, v); } catch (e) {}
+  }
+  function suit(n) {                                       // V1c : relit la carte réellement chargée dans le cadre
+    var p = ''; try { p = n.contentWindow.location.pathname.split('/').pop(); } catch (e) { return; }
+    if (p === A) montre('a', A); else if (p === B) montre('b', B); else if (C && p === C) montre('c', C);
+  }
+  document.querySelectorAll('#barre button').forEach(function (b) {
+    b.addEventListener('click', function () { voir(b.dataset.v); });
+    b.addEventListener('touchend', function (e) { e.preventDefault(); voir(b.dataset.v); });
+  });
+  var v0 = 'a'; try { v0 = localStorage.getItem(K) || q.get('v'); v0 = v0 === 'b' || (v0 === 'c' && C) ? v0 : 'a'; } catch (e) {}
+  voir(v0);
+  // garde_historique : les cartes posent parent.__gardeGesteT (= cette page) ; on le passe à HA
+  var t = 0;
+  try { Object.defineProperty(window, '__gardeGesteT', { get: function () { return t; }, set: function (x) { t = x; try { if (parent !== window) parent.__gardeGesteT = x; } catch (e) {} } }); } catch (e) {}
+  document.addEventListener('touchstart', function (e) { if (e.touches.length > 1) window.__gardeGesteT = Date.now(); }, { capture: true, passive: true });
+})();
+</script></body></html>
